@@ -1,4 +1,4 @@
-"""The in-vehicle program: run the exported Student on a stream of merged EEG + face windows.
+"""The in-vehicle program: run the exported fusion model on a stream of merged EEG + face windows.
 
     .venv\\Scripts\\python.exe scripts\\edge_demo.py --subject 7 --test 3              # replay as fast as possible
     .venv\\Scripts\\python.exe scripts\\edge_demo.py --subject 7 --test 3 --realtime   # one window every 4 s, like a car
@@ -44,7 +44,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--subject", type=int, default=7)
     ap.add_argument("--test", type=int, default=3, choices=[1, 2, 3])
-    ap.add_argument("--model", default="student_kd", help="exports/<model>_S<subject>.onnx")
+    ap.add_argument("--model", default="early_fusion_large", help="exports/<model>_S<subject>.onnx")
     ap.add_argument("--realtime", action="store_true", help="wait 4 s between windows, as in a vehicle")
     ap.add_argument("--smooth", type=int, default=15, help="windows averaged for the alarm (15 = 1 minute)")
     ap.add_argument("--threads", type=int, default=1, help="CPU threads (1 approximates a small edge CPU)")

@@ -1,7 +1,7 @@
 """Export a trained model to ONNX, the format used on the Jetson Orin Nano (ONNX Runtime or TensorRT).
 
-    .venv\\Scripts\\python.exe scripts\\export_onnx.py                       # distilled Student, fold of driver 7
-    .venv\\Scripts\\python.exe scripts\\export_onnx.py --model teacher --subject 7
+    .venv\\Scripts\\python.exe scripts\\export_onnx.py                       # large early fusion, fold of driver 7
+    .venv\\Scripts\\python.exe scripts\\export_onnx.py --model hybrid_fusion --subject 7
 
 The model of the fold in which --subject was held out is exported, so a demo
 on that driver uses a model that never saw them. The export is checked against
@@ -46,7 +46,7 @@ def example_inputs(model_kwargs: dict, batch: int = 1):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", default="student_kd", help="run folder in runs/ (a fusion model)")
+    ap.add_argument("--model", default="early_fusion_large", help="run folder in runs/ (a fusion model)")
     ap.add_argument("--subject", type=int, default=7, help="use the model trained without this driver")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()

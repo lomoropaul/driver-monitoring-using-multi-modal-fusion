@@ -15,7 +15,8 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = {"eeg_baseline": "EEG only", "face_baseline": "Face only", "early_fusion": "Early",
-          "late_fusion": "Late", "hybrid_fusion": "Hybrid", "teacher": "Teacher", "student_kd": "Student"}
+          "late_fusion": "Late", "hybrid_fusion": "Hybrid",
+          "early_fusion_large": "Early (large)"}
 LOST = {(9, 1), (10, 2), (12, 2), (12, 3), (13, 3), (7, 1)}  # missing from DROZY (7-1 never happened)
 
 

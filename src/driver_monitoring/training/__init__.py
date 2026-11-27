@@ -1,1 +1,1 @@
-"""Training loops, knowledge distillation and subject-wise cross-validation."""
+"""Training loops, late fusion and subject-wise cross-validation."""

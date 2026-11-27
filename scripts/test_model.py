@@ -1,7 +1,7 @@
 """Test a trained model on one DROZY driver and see what it predicts, window by window.
 
     .venv\\Scripts\\python.exe scripts\\test_model.py --subject 7
-    .venv\\Scripts\\python.exe scripts\\test_model.py --subject 7 --model student_kd
+    .venv\\Scripts\\python.exe scripts\\test_model.py --subject 7 --model hybrid_fusion
     .venv\\Scripts\\python.exe scripts\\test_model.py --subject 4 --test 3 --model early_fusion
 
 The model used is the one from the fold in which this driver was held out, so
@@ -27,8 +27,7 @@ from driver_monitoring.training.data import build_inputs
 from driver_monitoring.training.loso import _predict
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = ["teacher", "early_fusion", "hybrid_fusion", "eeg_baseline", "face_baseline", "student_kd",
-          "student_scratch", "student_mid_kd", "student_mid_scratch"]
+MODELS = ["early_fusion_large", "early_fusion", "hybrid_fusion", "eeg_baseline", "face_baseline"]
 
 
 def session_kss(folder: Path) -> dict:
@@ -44,7 +43,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--subject", type=int, required=True, help="DROZY driver, 1-14")
     ap.add_argument("--test", type=int, choices=[1, 2, 3], help="one session only (default: all of this driver's)")
-    ap.add_argument("--model", default="teacher", choices=MODELS)
+    ap.add_argument("--model", default="early_fusion_large", choices=MODELS)
     ap.add_argument("--threshold", type=float, default=0.5, help="decline probability above which a window is flagged")
     ap.add_argument("--no-plot", action="store_true")
     args = ap.parse_args()

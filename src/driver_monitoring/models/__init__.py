@@ -1,1 +1,1 @@
-"""EEG branch, face branch, fusion models, Teacher and Student."""
+"""EEG branch, face branch and fusion models (early, hybrid)."""

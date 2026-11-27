@@ -93,15 +93,8 @@ def _loss(model: nn.Module, inputs: dict, idx: np.ndarray, batch_size: int = 256
 
 
 def train_one(cfg: TrainConfig, inputs: dict, train_idx: np.ndarray, val_idx: np.ndarray,
-              log=print, test_subject: int | None = None,
-              kd: dict | None = None) -> tuple[nn.Module, dict]:
-    """Train with AdamW and early stopping on validation loss; returns the best model.
-
-    ``kd`` switches on knowledge distillation: ``{"logits": teacher logits for
-    every window [N, 2], "temperature": T, "alpha": α}``. Early stopping still
-    uses the hard-label validation loss, so runs with different T and α can be
-    compared on it.
-    """
+              log=print, test_subject: int | None = None) -> tuple[nn.Module, dict]:
+    """Train with AdamW and early stopping on validation loss; returns the best model."""
     torch.manual_seed(cfg.seed)
     rng = np.random.default_rng(cfg.seed)
     model = build_model(cfg.model, **cfg.model_kwargs)
@@ -109,7 +102,6 @@ def train_one(cfg: TrainConfig, inputs: dict, train_idx: np.ndarray, val_idx: np
         init_branches(model, cfg.init_from, test_subject)
     dev = resolve_device(cfg.device)
     model.to(dev)
-    kd_logits = torch.from_numpy(kd["logits"]).to(dev) if kd is not None else None
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     ce = nn.CrossEntropyLoss()
     best, best_state, bad, history = float("inf"), None, 0, []
@@ -124,11 +116,7 @@ def train_one(cfg: TrainConfig, inputs: dict, train_idx: np.ndarray, val_idx: np
                 continue  # BatchNorm needs more than one sample
             opt.zero_grad()
             logits, y = model(to_batch(inputs, b, dev)), torch.from_numpy(inputs["label"][b]).to(dev)
-            if kd is None:
-                loss = ce(logits, y)
-            else:
-                from .distill import kd_loss
-                loss = kd_loss(logits, kd_logits[torch.from_numpy(b).to(dev)], y, kd["temperature"], kd["alpha"])
+            loss = ce(logits, y)
             loss.backward()
             opt.step()
             running += loss.item() * len(b)

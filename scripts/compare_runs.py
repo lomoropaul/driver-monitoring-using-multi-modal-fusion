@@ -1,4 +1,4 @@
-"""Compare all finished runs and test hypotheses H1 and H2 (proposal sections 1.3.1 and 3.9).
+"""Compare all finished runs and test hypothesis H1 (proposal sections 1.3.1 and 3.9).
 
     .venv\\Scripts\\python.exe scripts\\compare_runs.py
     .venv\\Scripts\\python.exe scripts\\compare_runs.py --no-latency   # skip the timing runs
@@ -6,14 +6,14 @@
 Prints a results table with model size (MB) and CPU latency per window, then:
 
 H1: the best fusion model against the best single-modality baseline (both
-chosen by pooled accuracy):
+chosen by pooled accuracy), and the best fusion model against the face
+baseline, which has the lowest false-negative rate of the two baselines:
 * McNemar's test on all test windows (accuracy) and on decline windows only
   (false negatives), using paired predictions
 * Wilcoxon signed-rank test on per-fold accuracy and false-negative rate
 
-H2: the distilled Student against the Teacher (size reduction, retention of
-accuracy and recall) and against the same Student trained without
-distillation (the ablation that isolates the effect of distillation).
+Scaling: large early fusion against default-size early fusion, the same
+tests, to show what the wider branches add.
 
 Latency here is measured on this PC's CPU with one thread and batch size 1;
 the Jetson figures come from the deployment step.
@@ -35,8 +35,7 @@ from driver_monitoring.models.branches import build_model
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "runs"
 ORDER = ["eeg_baseline", "face_baseline", "early_fusion", "late_fusion", "hybrid_fusion",
-         "teacher", "student_scratch", "student_kd", "student_mid_scratch", "student_mid_kd"]
-STUDENTS = ["student", "student_mid"]
+         "early_fusion_large"]
 KEY = ["subject", "test", "window"]
 
 
@@ -75,42 +74,6 @@ def print_paired(name_a: str, name_b: str, r: dict) -> None:
               f"over {v['n_folds']} folds, p = {v['p_value']:.2g}")
 
 
-def h2_report(df: pd.DataFrame, runs: list[str], name: str) -> dict:
-    """Distilled Student ``name`` against the Teacher and against the same Student without distillation."""
-    kd_run, scratch_run = f"{name}_kd", f"{name}_scratch"
-    t, s = df.loc["teacher"], df.loc[kd_run]
-    h2 = {
-        "parameter_reduction": float(1 - s["params"] / t["params"]),
-        "size_reduction": float(1 - s["size_mb"] / t["size_mb"]),
-        "at_least_70pct_smaller": bool(1 - s["params"] / t["params"] >= 0.70
-                                       and 1 - s["size_mb"] / t["size_mb"] >= 0.70),
-        "accuracy_retention": float(s["accuracy"] / t["accuracy"]),
-        "recall_retention": float(s["recall"] / t["recall"]),
-        "student_vs_teacher": paired(kd_run, "teacher"),
-    }
-    if "cpu_mean_ms" in df:
-        h2["cpu_speedup"] = float(t["cpu_mean_ms"] / s["cpu_mean_ms"])
-    print(f"\nH2: distilled {name} vs Teacher")
-    print(f"  parameters {int(s['params']):,} vs {int(t['params']):,}  ({h2['parameter_reduction']:.1%} fewer); "
-          f"size {s['size_mb']:.3f} vs {t['size_mb']:.3f} MB  ({h2['size_reduction']:.1%} smaller)")
-    print(f"  retention: accuracy {h2['accuracy_retention']:.1%}, recall {h2['recall_retention']:.1%}")
-    if "cpu_speedup" in h2:
-        print(f"  CPU latency {s['cpu_mean_ms']:.1f} vs {t['cpu_mean_ms']:.1f} ms per window "
-              f"({h2['cpu_speedup']:.1f}x faster)")
-    print_paired("Student", "Teacher", h2["student_vs_teacher"])
-    if scratch_run in runs:
-        h2["kd_vs_scratch"] = paired(kd_run, scratch_run)
-        print(f"  Ablation, same Student with vs without distillation: accuracy "
-              f"{s['accuracy']:.3f} vs {df.loc[scratch_run, 'accuracy']:.3f}, "
-              f"FNR {s['fnr']:.3f} vs {df.loc[scratch_run, 'fnr']:.3f}")
-        print_paired("KD", "scratch", h2["kd_vs_scratch"])
-    kd = json.loads((RUNS / kd_run / "summary.json").read_text())
-    h2["chosen_per_fold"] = kd.get("chosen_per_fold")
-    h2["grid_test_pooled"] = {k: {m: v[m] for m in ("accuracy", "recall", "fnr")}
-                              for k, v in kd.get("grid_test_pooled", {}).items()}
-    return h2
-
-
 def main() -> None:
     global RUNS
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -138,7 +101,7 @@ def main() -> None:
 
     result = {"table": df.reset_index().to_dict("records")}
     singles = [r for r in runs if r.endswith("baseline")]
-    fusions = [r for r in runs if r.endswith("fusion")]
+    fusions = [r for r in runs if "fusion" in r]
     if singles and fusions:
         best_s = max(singles, key=lambda r: df.loc[r, "accuracy"])
         best_f = max(fusions, key=lambda r: df.loc[r, "accuracy"])
@@ -150,10 +113,17 @@ def main() -> None:
               f"  (above 90%: {h1['accuracy_above_90pct']})")
         print(f"  FNR      {df.loc[best_f, 'fnr']:.3f} vs {df.loc[best_s, 'fnr']:.3f}")
         print_paired("fusion", "single", h1)
+        if best_s != "face_baseline" and "face_baseline" in runs:
+            h1["vs_face_baseline"] = paired(best_f, "face_baseline")
+            print(f"\n  against face_baseline (lowest single-modality FNR, {df.loc['face_baseline', 'fnr']:.3f}):")
+            print_paired("fusion", "face", h1["vs_face_baseline"])
 
-    h2 = {name: h2_report(df, runs, name) for name in STUDENTS if {"teacher", f"{name}_kd"} <= set(runs)}
-    if h2:
-        result["h2"] = h2
+    if {"early_fusion", "early_fusion_large"} <= set(runs):
+        scaling = paired("early_fusion_large", "early_fusion")
+        result["scaling"] = scaling
+        print(f"\nScaling: large early fusion ({int(df.loc['early_fusion_large', 'params']):,} parameters) "
+              f"vs early fusion ({int(df.loc['early_fusion', 'params']):,})")
+        print_paired("large", "default", scaling)
 
     (RUNS / "comparison.json").write_text(json.dumps(result, indent=2, default=str))
     try:

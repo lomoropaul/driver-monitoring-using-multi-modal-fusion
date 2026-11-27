@@ -61,15 +61,13 @@
       "type": "pickString",
       "description": "Model to test",
       "options": [
-        "teacher",
+        "early_fusion_large",
         "early_fusion",
         "hybrid_fusion",
         "eeg_baseline",
-        "face_baseline",
-        "student_kd",
-        "student_scratch"
+        "face_baseline"
       ],
-      "default": "teacher"
+      "default": "early_fusion_large"
     }
   ]
 }
